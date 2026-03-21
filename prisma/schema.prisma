@@ -1,0 +1,124 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String    @id @default(cuid())
+  username  String    @unique
+  password  String? // Make password optional for users only doing reviews from frontend
+  name      String?
+  email     String?   @unique
+  phone     String?
+  addresses Address[]
+  orders    Order[]
+  reviews   Review[] // Added for frontend integration
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+}
+
+model Address {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  label        String // 'Home', 'Work', 'Other'
+  firstName    String
+  lastName     String
+  addressLine1 String
+  addressLine2 String?
+  city         String
+  state        String
+  zipCode      String
+  country      String   @default("India")
+  phone        String
+  isDefault    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Product {
+  id                String   @id @default(cuid())
+  model             String   @unique // 'E3', 'E4', 'E5'
+  slug              String?  @unique // From frontend
+  name              String
+  basePrice         Float
+  ramUpgrade        Float    @default(3000)
+  ssdUpgrade        Float    @default(4000)
+  warrantyUpgrade   Float    @default(1000)
+  images            String[]
+  description       String?
+  specifications    Json?
+  specs             Json? // From frontend
+  features          Json? // From frontend
+  stock             Int      @default(0)
+  lowStockThreshold Int      @default(10)
+
+  category     Category? @relation(fields: [categoryId], references: [id])
+  categoryId   String?
+  categoryName String    @default("Laptops") // Legacy backend category string
+
+  seo      Json? // { title, description, keywords }
+  isActive Boolean  @default(true)
+  reviews  Review[] // From frontend
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id       String    @id @default(cuid())
+  name     String    @unique
+  products Product[]
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  rating    Int
+  comment   String?
+  product   Product  @relation(fields: [productId], references: [id])
+  productId String
+  user      User     @relation(fields: [userId], references: [id])
+  userId    String
+  createdAt DateTime @default(now())
+}
+
+model Order {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id])
+  orderNumber     String    @unique
+  product         Json // Complex snapshot of { name, model, configuration, features, price, mrp, discount }
+  shippingAddress Json // Snapshot of the address
+  payment         Json // Snapshot of { method, status, transactionId, etc. }
+  status          String    @default("pending") // 'pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'
+  paymentStatus   String?
+  transactionId   String?
+  delivery        Json? // { estimatedDate, trackingNumber, courier }
+  deliveredAt     DateTime?
+  returnRequest   Json? // { reason, comments, status, requestedAt, processedAt }
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+model Ticket {
+  id                   String   @id @default(cuid())
+  ticketId             String   @unique
+  customerName         String
+  phone                String
+  email                String
+  serialNumber         String
+  issueDescription     String
+  preferredContactTime String?
+  status               String   @default("Acknowledged") // 'Acknowledged', 'Diagnosing', 'In Progress', 'Awaiting Approval', 'Component Dispatched', 'Resolved', 'Closed'
+  assignedTo           String?
+  warrantyStatus       String   @default("Pending Validation") // 'Active', 'Expired', 'Pending Validation'
+  estimateAmount       Float    @default(0)
+  happyCode            String
+  happyVerified        Boolean  @default(false)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+}
